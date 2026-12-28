@@ -1,0 +1,132 @@
+<!doctype html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>🎛️ 에티카 시티 — 선생님 진행 보드</title>
+  <link rel="stylesheet" href="./css/style.css" />
+</head>
+<body>
+  <div class="teacher-shell">
+    <!-- Teacher Control Header -->
+    <header class="top-bar card card-compact">
+      <div class="brand">
+        <div class="brand-logo">🎛️</div>
+        <div>
+          <h1>에티카 시티 · 선생님 진행 보드</h1>
+          <div class="brand-sub">방 코드 <strong id="teacher-room-code" style="color:#a5b4fc;">ETHICA26</strong> · 화면 공유 최적화</div>
+        </div>
+      </div>
+
+      <div class="pill-group">
+        <button id="btn-copy-link" class="btn btn-ghost btn-sm">🔗 학생 링크 복사</button>
+        <button id="btn-show-qr" class="btn btn-ghost btn-sm">📱 QR 띄우기</button>
+        <button id="btn-show-rules" class="btn btn-ghost btn-sm">📖 3줄 규칙 띄우기</button>
+        <button id="btn-timer-60" class="btn btn-ghost btn-sm">⏱ 60초</button>
+        <button id="btn-timer-30" class="btn btn-ghost btn-sm">⏱ 30초</button>
+        <button id="btn-timer-stop" class="btn btn-ghost btn-sm">⏹ 타이머 정지</button>
+        <button id="btn-reset-room" class="btn btn-danger btn-sm">🔄 새 게임 초기화</button>
+        <button id="btn-primary-action" class="btn btn-primary">▶ 게임 시작 (1라운드)</button>
+      </div>
+    </header>
+
+    <!-- Always-Visible Easy Teacher Reminder Banner -->
+    <section class="guide-banner">
+      <div class="guide-banner-left">
+        <span id="t-phase-badge" class="phase-badge">입장 대기 중</span>
+        <div id="t-guide-text" class="guide-text">학생들을 기다리는 중입니다...</div>
+      </div>
+      <div id="t-timer-chip" class="timer-chip hidden">⏱ 00:00</div>
+    </section>
+
+    <!-- 4 City Metrics -->
+    <section id="t-metrics-grid" class="metrics-grid"></section>
+
+    <!-- 4 Teams Status + Quick +5E Bonus -->
+    <section id="t-teams-grid" class="teams-status-grid"></section>
+
+    <!-- Main Stage + Public Plaza Chat -->
+    <section class="teacher-grid">
+      <div style="display:flex; flex-direction:column; gap:14px;">
+        <div id="t-stage" class="card"></div>
+
+        <!-- Collapsible Backup Manual Bid Override -->
+        <details id="manual-panel" class="card card-compact">
+          <summary style="cursor:pointer; font-weight:800; font-size:0.92rem; color:#cbd5e1;">
+            🛠️ 선생님 백업 도구 (접속 못 한 팀 수동 입찰 입력 / 단계 바로 이동)
+          </summary>
+          <div style="margin-top:10px; font-size:0.84rem; color:#94a3b8;">
+            학생이 폰 접속이 어려워 채팅으로 입찰했을 때 여기서 대신 저장할 수 있습니다.
+          </div>
+          <div id="t-manual-bids" class="manual-grid"></div>
+          <div style="margin-top:12px; display:flex; gap:8px; flex-wrap:wrap; align-items:center;">
+            <span style="font-size:0.82rem; color:#94a3b8;">빠른 라운드 이동:</span>
+            <button class="btn btn-ghost btn-sm" data-jump="1">R1 자연</button>
+            <button class="btn btn-ghost btn-sm" data-jump="2">R2 AI</button>
+            <button class="btn btn-ghost btn-sm" data-jump="quiz">⚡ O/X 퀴즈</button>
+            <button class="btn btn-ghost btn-sm" data-jump="3">R3 분배</button>
+            <button class="btn btn-ghost btn-sm" data-jump="4">R4 불복종</button>
+            <button class="btn btn-ghost btn-sm" data-jump="5">R5 존엄사</button>
+          </div>
+        </details>
+      </div>
+
+      <!-- Teacher View of Public Plaza Chat ONLY (Never leaks team private chat) -->
+      <aside class="card chat-card" style="height: 580px;">
+        <div style="display:flex; align-items:center; justify-content:space-between; margin-bottom:6px;">
+          <h3 style="font-size:0.98rem;">🌍 전체 광장 채팅 (실시간)</h3>
+          <span style="font-size:0.75rem; color:#94a3b8;">팀 비밀 채팅은 비공개</span>
+        </div>
+        <div class="chat-hint">학생들의 협상과 블러핑이 실시간으로 올라옵니다. 선생님 공지도 보낼 수 있어요!</div>
+        <div id="t-chat-messages" class="chat-messages"></div>
+        <form id="t-chat-form" class="chat-form">
+          <input id="t-chat-input" class="text-input" type="text" maxlength="200" placeholder="선생님 안내 메시지 보내기..." autocomplete="off" />
+          <button type="submit" class="btn btn-primary btn-sm">공지</button>
+        </form>
+      </aside>
+    </section>
+  </div>
+
+  <!-- QR Modal -->
+  <div id="qr-modal" class="modal-backdrop hidden">
+    <div class="modal-card" style="text-align:center;">
+      <h2 style="margin-bottom:8px;">📱 에티카 시티 학생 입장 QR</h2>
+      <p style="font-size:0.9rem; color:#cbd5e1; margin-bottom:14px;">스마트폰 카메라로 스캔하거나 아래 링크로 접속하세요!</p>
+      <img id="qr-image" alt="입장 QR 코드" style="width:230px; height:230px; border-radius:14px; background:#fff; padding:10px; margin:0 auto 12px; display:block;" />
+      <div id="qr-url-text" style="font-size:0.84rem; color:#a5b4fc; word-break:break-all; margin-bottom:14px;"></div>
+      <div style="display:flex; gap:8px; justify-content:center;">
+        <button id="btn-qr-copy" class="btn btn-primary btn-sm">링크 복사</button>
+        <button id="btn-close-qr" class="btn btn-ghost btn-sm">닫기</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Rules Modal (Projector friendly) -->
+  <div id="t-rules-modal" class="modal-backdrop hidden">
+    <div class="modal-card" style="max-width:640px;">
+      <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:12px;">
+        <h2>📖 에티카 시티 초간단 3줄 규칙</h2>
+        <button id="btn-t-close-rules" class="btn btn-ghost btn-sm">닫기</button>
+      </div>
+      <div class="rules-list">
+        <div class="rule-row">
+          <div class="rule-num">1</div>
+          <div><strong>우리 팀 지표 1등 만들기!</strong><br/>🌿생태팀(자연·생명) · 🗽자유팀(자유·권리) · ⚖️정의팀(정의·복지) · 🔮미래팀(미래·신뢰)</div>
+        </div>
+        <div class="rule-row">
+          <div class="rule-num">2</div>
+          <div><strong>하나라도 0점이 되면 도시 붕괴 = 전원 탈락!</strong><br/>내 팀 지표만 올리다 다른 지표가 0이 되면 다 같이 망합니다. 서로 협상하세요!</div>
+        </div>
+        <div class="rule-row">
+          <div class="rule-num">3</div>
+          <div><strong>100코인으로 비밀 입찰 + 특수 카드 1장!</strong><br/>건 코인은 이기든 지든 사용됩니다. 아끼고 싶은 판엔 <strong>0원</strong> 내고 넘기세요!</div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div id="toast" class="toast hidden"></div>
+
+  <script type="module" src="./js/teacher.js"></script>
+</body>
+</html>
