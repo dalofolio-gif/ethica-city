@@ -965,6 +965,48 @@ button:disabled {
   z-index: 200;
 }
 
+/* Mini 3-step join cards & example strip */
+.mini-steps-grid {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 8px;
+}
+
+.mini-step {
+  padding: 12px 10px;
+  border-radius: 12px;
+  background: rgba(255, 255, 255, 0.05);
+  border: 1px solid var(--border);
+  text-align: center;
+}
+
+.mini-step-icon {
+  font-size: 1.5rem;
+  margin-bottom: 4px;
+}
+
+.mini-step-title {
+  font-size: 0.86rem;
+  font-weight: 800;
+  margin-bottom: 2px;
+}
+
+.mini-step-desc {
+  font-size: 0.76rem;
+  color: #cbd5e1;
+  line-height: 1.35;
+}
+
+.example-box {
+  padding: 10px 12px;
+  border-radius: 10px;
+  background: rgba(99, 102, 241, 0.14);
+  border: 1px solid rgba(129, 140, 248, 0.35);
+  font-size: 0.84rem;
+  color: #e0e7ff;
+  line-height: 1.45;
+}
+
 /* Responsive */
 @media (max-width: 960px) {
   .main-grid, .teacher-grid {
@@ -979,7 +1021,7 @@ button:disabled {
 }
 
 @media (max-width: 600px) {
-  .options-grid, .team-select-grid, .manual-grid {
+  .options-grid, .team-select-grid, .manual-grid, .mini-steps-grid {
     grid-template-columns: 1fr;
   }
   .round-title {
