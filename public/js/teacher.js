@@ -111,8 +111,8 @@ function renderTeamsStatus(room, players, bids) {
           <span class="budget-pill">🪙 ${ts.budget}E</span>
         </div>
         <div style="display:flex; justify-content:space-between; align-items:center; gap:6px; flex-wrap:wrap;">
-          <span style="font-size:0.76rem; color:${ts.itemUsed ? '#64748b' : '#d8b4fe'};">
-            ${t.item.emoji} ${t.item.name} ${ts.itemUsed ? '(사용됨)' : '(보유)'}
+          <span style="font-size:0.76rem; color:${room.round < 3 ? '#64748b' : (ts.itemUsed ? '#64748b' : '#d8b4fe')};">
+            ${room.round < 3 ? '🔒 필살기 (R3 오픈)' : `${t.item.emoji} ${t.item.name} ${ts.itemUsed ? '(사용됨)' : '(보유)'}`}
           </span>
           ${bidBadge}
         </div>
@@ -325,11 +325,11 @@ function renderStage(room, players, bids, quizAnswers, reflections) {
         <div>
           <span class="unit-tag">2학기 현대사회와 윤리 총복습</span>
           <h2 class="round-title" style="margin-top:8px; font-size:1.6rem;">🏙️ 에티카 시티에 오신 것을 환영합니다!</h2>
-          <p class="round-story">학생들이 접속해 4개 팀에 고르게 들어가면 <strong>[▶ 게임 시작]</strong>을 눌러주세요. (현재 <strong>${players.length}명</strong> 접속 중)</p>
+          <p class="round-story">학생들이 <strong>이름만 입력하면 접속 순서대로 4팀 자동 배정</strong>됩니다! (현재 <strong>${players.length}명</strong> 접속 중)</p>
           <div class="rules-list">
             <div class="rule-row"><div class="rule-num">1</div><div><strong>우리 팀 지표 1등 만들기!</strong> (하나라도 0점 되면 도시 붕괴 = 전원 탈락)</div></div>
-            <div class="rule-row"><div class="rule-num">2</div><div><strong>100코인으로 비밀 입찰!</strong> (건 코인은 소모 · 아끼고 싶으면 0원 패스)</div></div>
-            <div class="rule-row"><div class="rule-num">3</div><div><strong>나비효과 &amp; 특수 카드!</strong> 앞 라운드 선택이 뒷 라운드 위기로 돌아옵니다.</div></div>
+            <div class="rule-row"><div class="rule-num">2</div><div><strong>코인으로 A/B 밀기!</strong> 합계가 큰 쪽 통과 (예: A 30E vs B 15E → A 통과 · 0E 패스 가능)</div></div>
+            <div class="rule-row"><div class="rule-num">3</div><div><strong>1~2라운드는 연습 겸 순수 입찰!</strong> 3라운드부터 팀 필살기 카드 1장이 열립니다.</div></div>
           </div>
         </div>
         <div style="text-align:center; background:rgba(255,255,255,0.04); padding:14px; border-radius:14px; border:1px solid var(--border);">
@@ -548,8 +548,9 @@ function updateTimerDisplay() {
 }
 
 async function resetRoom() {
-  if (!confirm('정말 방을 초기화하고 새 게임을 시작할까요? (모든 입찰·채팅·퀴즈·소감이 초기화됩니다)')) return;
+  if (!confirm('정말 방을 초기화하고 새 게임을 시작할까요? (접속 인원·입찰·채팅·퀴즈·소감이 모두 초기화됩니다)')) return;
   await Promise.all([
+    supabase.from('ethica_players').delete().eq('room_code', state.roomCode),
     supabase.from('ethica_bids').delete().eq('room_code', state.roomCode),
     supabase.from('ethica_messages').delete().eq('room_code', state.roomCode),
     supabase.from('ethica_quiz_answers').delete().eq('room_code', state.roomCode),
