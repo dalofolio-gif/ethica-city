@@ -1,0 +1,132 @@
+<!doctype html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>🏙️ 에티카 시티 — 고2 현대사회와 윤리 복습 게임</title>
+  <link rel="stylesheet" href="./css/style.css" />
+</head>
+<body>
+  <!-- Join View -->
+  <div id="join-view" class="join-wrap">
+    <div class="card">
+      <div class="brand" style="margin-bottom: 14px;">
+        <div class="brand-logo">🏙️</div>
+        <div>
+          <h1>에티카 시티 : 윤리 경매 &amp; 나비효과</h1>
+          <div class="brand-sub">고2 현대사회와 윤리 · 2학기 마지막 복습 게임</div>
+        </div>
+      </div>
+
+      <div class="rules-list">
+        <div class="rule-row">
+          <div class="rule-num">1</div>
+          <div><strong>우리 팀 목표 지표 1등 만들기!</strong> (단, 4개 지표 중 <strong>하나라도 0</strong>이 되면 도시 붕괴 = <strong>전원 탈락</strong>)</div>
+        </div>
+        <div class="rule-row">
+          <div class="rule-num">2</div>
+          <div><strong>비밀 코인 입찰!</strong> 100코인으로 시작해서 A안/B안에 베팅 → 합계가 큰 쪽 통과! (안 중요한 판엔 <strong>0원 패스</strong> 가능)</div>
+        </div>
+        <div class="rule-row">
+          <div class="rule-num">3</div>
+          <div><strong>소통 &amp; 나비효과!</strong> 전체 광장에서 협상·속이기 + 팀 작전실에서 비밀 상의! 앞 판 선택은 뒷 판 나비효과로 돌아옵니다.</div>
+        </div>
+      </div>
+
+      <div style="margin-top: 14px; display: flex; gap: 10px; flex-wrap: wrap;">
+        <input id="input-nickname" class="text-input" type="text" maxlength="16" placeholder="내 이름 (예: 김민수)" />
+        <input id="input-room" class="text-input" type="text" maxlength="16" style="max-width: 150px; text-transform: uppercase;" placeholder="방 코드" />
+      </div>
+
+      <div style="margin-top: 14px; font-size: 0.9rem; font-weight: 700; color: #cbd5e1;">
+        참여할 팀을 선택하세요 (인원이 골고루 모이면 좋아요!)
+      </div>
+      <div id="join-teams-grid" class="team-select-grid"></div>
+
+      <button id="btn-join" class="btn btn-primary btn-lg" style="width: 100%;">
+        🚀 에티카 시티 입장하기
+      </button>
+      <div id="join-error" style="color: #fca5a5; font-size: 0.85rem; margin-top: 8px; text-align: center;"></div>
+    </div>
+  </div>
+
+  <!-- Main Game View -->
+  <div id="game-view" class="app-shell hidden">
+    <!-- Top Header -->
+    <header class="top-bar">
+      <div class="brand">
+        <div class="brand-logo">🏙️</div>
+        <div>
+          <h1>에티카 시티</h1>
+          <div id="student-identity" class="brand-sub"></div>
+        </div>
+      </div>
+      <div class="pill-group">
+        <span class="pill pill-live"><span class="dot-live"></span>실시간 연결됨</span>
+        <span id="my-budget-pill" class="pill" style="border-color: rgba(245,158,11,0.5); color: #fde68a;">🪙 100 E</span>
+        <button id="btn-open-rules" class="btn btn-ghost btn-sm">❓ 3줄 규칙</button>
+        <button id="btn-change-team" class="btn btn-ghost btn-sm">팀 바꾸기</button>
+      </div>
+    </header>
+
+    <!-- Always-Visible Easy Rule & Step Banner -->
+    <section class="guide-banner">
+      <div class="guide-banner-left">
+        <span id="phase-badge" class="phase-badge">입장 대기 중</span>
+        <div id="guide-text" class="guide-text">규칙을 불러오는 중...</div>
+      </div>
+      <div id="timer-chip" class="timer-chip hidden">⏱ 00:00</div>
+    </section>
+
+    <!-- 4 City Metrics -->
+    <section id="metrics-grid" class="metrics-grid"></section>
+
+    <!-- Main Split: Stage + Dual Chat -->
+    <section class="main-grid">
+      <div id="stage-container" class="card"></div>
+
+      <aside class="card chat-card">
+        <div class="chat-tabs">
+          <button id="tab-global" class="chat-tab active">🌍 전체 광장 채팅</button>
+          <button id="tab-team" class="chat-tab">🔒 우리 팀 작전실</button>
+        </div>
+        <div id="chat-hint" class="chat-hint">전체 반 모두가 보는 광장입니다. 다른 팀과 협상하거나 블러핑해 보세요!</div>
+        <div id="chat-messages" class="chat-messages"></div>
+        <form id="chat-form" class="chat-form">
+          <input id="chat-input" class="text-input" type="text" maxlength="200" placeholder="메시지를 입력하세요..." autocomplete="off" />
+          <button type="submit" class="btn btn-primary btn-sm">전송</button>
+        </form>
+      </aside>
+    </section>
+  </div>
+
+  <!-- Rules Modal -->
+  <div id="rules-modal" class="modal-backdrop hidden">
+    <div class="modal-card">
+      <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:10px;">
+        <h2 style="font-size:1.15rem;">📖 에티카 시티 초간단 3줄 규칙</h2>
+        <button id="btn-close-rules" class="btn btn-ghost btn-sm">닫기</button>
+      </div>
+      <div class="rules-list">
+        <div class="rule-row">
+          <div class="rule-num">1</div>
+          <div><strong>우리 팀 목표 지표 1등 만들기!</strong><br/>🌿생태팀→자연·생명 / 🗽자유팀→자유·권리 / ⚖️정의팀→정의·복지 / 🔮미래팀→미래·신뢰</div>
+        </div>
+        <div class="rule-row">
+          <div class="rule-num">2</div>
+          <div><strong>0점 붕괴 주의!</strong> 5라운드 끝날 때 4개 지표 중 <strong>하나라도 0점</strong>이면 도시 붕괴로 <strong>전원 탈락</strong>합니다.</div>
+        </div>
+        <div class="rule-row">
+          <div class="rule-num">3</div>
+          <div><strong>비밀 입찰 &amp; 특수 카드!</strong> 건 코인은 이기든 지든 사용됩니다. 아끼고 싶은 판엔 <strong>0원</strong> 내고 넘기세요! 팀당 특수 카드는 1번만 쓸 수 있습니다.</div>
+        </div>
+      </div>
+      <div id="modal-my-card-info" style="margin-top:10px; padding:12px; border-radius:12px; background:rgba(168,85,247,0.16); border:1px solid rgba(192,132,252,0.4); font-size:0.88rem;"></div>
+    </div>
+  </div>
+
+  <div id="toast" class="toast hidden"></div>
+
+  <script type="module" src="./js/student.js"></script>
+</body>
+</html>
