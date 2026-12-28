@@ -17,7 +17,7 @@ import {
   escapeHtml
 } from './supabase-client.js';
 
-const STORAGE_KEY = 'ethica_city_student_v1';
+const STORAGE_KEY = 'ethica_city_student_v2';
 
 let state = {
   roomCode: getRoomCodeFromUrl(),
@@ -25,8 +25,7 @@ let state = {
   nickname: '',
   teamId: '',
   joined: false,
-  selectedJoinTeam: 'nature',
-  chatTab: 'global',
+  chatTab: 'team', // Start on team private chat so 2-3 teammates immediately connect!
   draftChoice: 'A',
   draftAmount: 10,
   draftUseItem: false,
@@ -53,7 +52,6 @@ function loadIdentity() {
     state.clientId = saved.clientId || `stu_${Math.random().toString(36).slice(2, 10)}${Date.now().toString(36)}`;
     state.nickname = saved.nickname || '';
     state.teamId = saved.teamId || '';
-    if (saved.teamId && TEAMS[saved.teamId]) state.selectedJoinTeam = saved.teamId;
     saveIdentity();
   } catch {
     state.clientId = `stu_${Math.random().toString(36).slice(2, 10)}`;
@@ -68,84 +66,86 @@ function saveIdentity() {
   }));
 }
 
-function renderJoinTeams() {
+function renderJoinCounts() {
   const players = state.data?.players || [];
   const counts = { nature: 0, freedom: 0, justice: 0, future: 0 };
   players.forEach((p) => { if (counts[p.team_id] !== undefined) counts[p.team_id]++; });
 
-  const html = TEAM_ORDER.map((tid) => {
+  const container = $('join-live-counts');
+  if (!container) return;
+  container.innerHTML = TEAM_ORDER.map((tid) => {
     const t = TEAMS[tid];
-    const selected = state.selectedJoinTeam === tid ? 'selected' : '';
-    return `
-      <button type="button" class="team-pick-btn ${selected}" data-pick-team="${tid}"
-        style="--team-color:${t.color}; --team-soft:${t.bgSoft};">
-        <div style="display:flex; justify-content:space-between; align-items:center;">
-          <strong style="font-size:1.02rem;">${t.emoji} ${t.name}</strong>
-          <span class="pill" style="padding:2px 8px; font-size:0.75rem;">현재 ${counts[tid]}명</span>
-        </div>
-        <div style="font-size:0.8rem; color:#cbd5e1;">목표: ${t.metricLabel} 1등</div>
-        <div style="font-size:0.75rem; color:#a5b4fc;">카드: ${t.item.emoji} ${t.item.name} (${t.item.thinker})</div>
-      </button>
-    `;
+    return `<span class="pill" style="border-color:${t.border}; font-size:0.8rem;">${t.emoji} ${t.name} ${counts[tid]}명</span>`;
   }).join('');
-
-  $('join-teams-grid').innerHTML = html;
-  $('join-teams-grid').querySelectorAll('[data-pick-team]').forEach((btn) => {
-    btn.onclick = () => {
-      state.selectedJoinTeam = btn.dataset.pickTeam;
-      renderJoinTeams();
-    };
-  });
 }
 
 async function joinGame() {
   const nickname = $('input-nickname').value.trim();
-  const roomCode = ($('input-room').value.trim() || state.roomCode).toUpperCase();
   $('join-error').textContent = '';
 
   if (!nickname) {
     $('join-error').textContent = '이름을 입력해 주세요!';
     return;
   }
-  if (roomCode.length < 3) {
-    $('join-error').textContent = '방 코드는 3글자 이상이어야 합니다.';
-    return;
-  }
 
   $('btn-join').disabled = true;
-  $('btn-join').textContent = '입장 중...';
+  $('btn-join').textContent = '팀 자동 배정 중...';
 
   try {
-    state.roomCode = roomCode;
+    await ensureRoom(state.roomCode);
+
+    // Fetch latest players to assign team cleanly in join order (생태 → 자유 → 정의 → 미래)
+    const { data: currentPlayers, error: pErr } = await supabase
+      .from('ethica_players')
+      .select('client_id, team_id')
+      .eq('room_code', state.roomCode);
+    if (pErr) throw pErr;
+
+    const existing = (currentPlayers || []).find((p) => p.client_id === state.clientId);
+    let assignedTeam = existing?.team_id;
+
+    if (!assignedTeam || !TEAMS[assignedTeam]) {
+      const counts = { nature: 0, freedom: 0, justice: 0, future: 0 };
+      (currentPlayers || []).forEach((p) => {
+        if (counts[p.team_id] !== undefined) counts[p.team_id]++;
+      });
+      // Pick first team in TEAM_ORDER with the fewest members (exact round-robin by arrival order!)
+      const minCount = Math.min(...TEAM_ORDER.map((tid) => counts[tid]));
+      assignedTeam = TEAM_ORDER.find((tid) => counts[tid] === minCount) || 'nature';
+    }
+
     state.nickname = nickname;
-    state.teamId = state.selectedJoinTeam;
+    state.teamId = assignedTeam;
     saveIdentity();
 
-    await ensureRoom(roomCode);
     const { error } = await supabase.from('ethica_players').upsert({
-      room_code: roomCode,
+      room_code: state.roomCode,
       client_id: state.clientId,
       nickname,
-      team_id: state.teamId,
+      team_id: assignedTeam,
       last_seen: new Date().toISOString()
     }, { onConflict: 'room_code,client_id' });
 
     if (error) throw error;
 
     state.joined = true;
+    state.lastStageSignature = '';
     $('join-view').classList.add('hidden');
     $('game-view').classList.remove('hidden');
 
+    // Update chat hint for assigned team
+    $('chat-hint').textContent = `🔒 ${TEAMS[assignedTeam].emoji} ${TEAMS[assignedTeam].name} 팀원만 보는 비밀 채팅방입니다! 여기서 대표와 금액을 상의하세요.`;
+
     if (state.unsub) state.unsub();
     await refreshAll();
-    state.unsub = subscribeRoomRealtime(roomCode, refreshAll);
-    showToast(`${TEAMS[state.teamId].emoji} ${TEAMS[state.teamId].name}으로 입장했습니다!`);
+    state.unsub = subscribeRoomRealtime(state.roomCode, refreshAll);
+    showToast(`자동 배정 완료! 당신은 ${TEAMS[assignedTeam].emoji} ${TEAMS[assignedTeam].name}입니다!`);
   } catch (err) {
     console.error(err);
     $('join-error').textContent = '입장 중 오류가 발생했습니다. 잠시 후 다시 눌러주세요.';
   } finally {
     $('btn-join').disabled = false;
-    $('btn-join').textContent = '🚀 에티카 시티 입장하기';
+    $('btn-join').textContent = '🚀 바로 입장하기 (순서대로 자동 팀 배정)';
   }
 }
 
@@ -168,7 +168,7 @@ function renderMetrics(room) {
         <div class="metric-bar-track">
           <div class="metric-bar-fill" style="width:${Math.max(0, Math.min(100, val))}%; background:${isDanger ? '#ef4444' : t.color};"></div>
         </div>
-        ${val <= 0 ? '<div class="danger-tag">🚨 0점 위기! 회복 못 하면 도시 붕괴!</div>' : (isDanger ? '<div class="danger-tag">⚠️ 위험! 0점이 되면 전원 탈락</div>' : '')}
+        ${val <= 0 ? '<div class="danger-tag">🚨 0점 위기! 회복 못 하면 다 같이 탈락!</div>' : (isDanger ? '<div class="danger-tag">⚠️ 위험! 0점 되면 전원 탈락</div>' : '')}
       </div>
     `;
   }).join('');
@@ -187,15 +187,13 @@ function renderStage(room, players, bids, quizAnswers, reflections) {
   const myTeam = TEAMS[state.teamId];
   const teamState = room.teams?.[state.teamId] || { budget: 100, itemUsed: false };
 
-  // Update top identity & budget
   $('student-identity').textContent = `${state.nickname} · ${myTeam.emoji} ${myTeam.name} (방 ${state.roomCode})`;
   $('my-budget-pill').textContent = `🪙 우리 팀 예산: ${teamState.budget} E`;
   $('modal-my-card-info').innerHTML = `
-    <strong>내 팀(${myTeam.emoji} ${myTeam.name}) 특수 카드:</strong> ${myTeam.item.emoji} <strong>${myTeam.item.name} (${myTeam.item.thinker})</strong><br/>
-    ${myTeam.item.detail}
+    <strong>🎁 3라운드 오픈 · 우리 팀 필살기(1회):</strong> ${myTeam.item.emoji} <strong>${myTeam.item.name} (${myTeam.item.thinker})</strong><br/>
+    ${myTeam.item.shortDesc}
   `;
 
-  // Phase guide banner
   const guide = PHASE_GUIDE[room.phase] || PHASE_GUIDE.lobby;
   $('phase-badge').textContent = room.phase === 'lobby' || room.phase === 'quiz' || room.phase === 'finished'
     ? guide.badge
@@ -203,6 +201,7 @@ function renderStage(room, players, bids, quizAnswers, reflections) {
   $('guide-text').textContent = guide.studentTip;
 
   if (room.phase === 'lobby') {
+    const myMembers = players.filter((p) => p.team_id === state.teamId);
     const countsHtml = TEAM_ORDER.map((tid) => {
       const t = TEAMS[tid];
       const members = players.filter((p) => p.team_id === tid);
@@ -212,7 +211,6 @@ function renderStage(room, players, bids, quizAnswers, reflections) {
             <strong>${t.emoji} ${t.name}</strong>
             <span class="pill" style="padding:2px 8px; font-size:0.75rem;">${members.length}명</span>
           </div>
-          <div style="font-size:0.78rem; color:#cbd5e1;">목표: ${t.metricLabel} 1등</div>
           <div class="member-chips">
             ${members.length ? members.map((m) => `<span class="member-chip">${escapeHtml(m.nickname)}</span>`).join('') : '<span style="font-size:0.76rem; color:#64748b;">대기 중...</span>'}
           </div>
@@ -221,13 +219,15 @@ function renderStage(room, players, bids, quizAnswers, reflections) {
     }).join('');
 
     stage.innerHTML = `
-      <div class="unit-tag">입장 완료!</div>
-      <h2 class="round-title" style="margin-top:8px;">${myTeam.emoji} ${myTeam.name}으로 합류했습니다!</h2>
-      <p class="round-story">선생님이 게임을 시작하면 화면이 자동으로 넘어갑니다. 그동안 오른쪽 <strong>[우리 팀 작전실]</strong>에서 팀원들과 인사해 보세요!</p>
-      <div style="padding:12px 14px; border-radius:12px; background:${myTeam.bgSoft}; border:1px solid ${myTeam.border}; margin-bottom:14px;">
-        <div style="font-weight:800; margin-bottom:4px;">🎯 우리 팀 비밀 목표 &amp; 특수 카드</div>
-        <div style="font-size:0.9rem;">• ${myTeam.goalShort}</div>
-        <div style="font-size:0.86rem; color:#e2e8f0; margin-top:4px;">• 특수 카드(1회): ${myTeam.item.emoji} <strong>${myTeam.item.name} (${myTeam.item.thinker})</strong> — ${myTeam.item.shortDesc}</div>
+      <div class="unit-tag">자동 팀 배정 완료!</div>
+      <h2 class="round-title" style="margin-top:8px;">당신은 ${myTeam.emoji} ${myTeam.name}입니다!</h2>
+      <div style="padding:14px; border-radius:12px; background:${myTeam.bgSoft}; border:1.5px solid ${myTeam.border}; margin-bottom:14px;">
+        <div style="font-weight:800; font-size:1rem; margin-bottom:4px;">🎯 우리 팀이 이기는 법 (딱 2가지!)</div>
+        <div style="font-size:0.94rem;">1️⃣ 5라운드 끝날 때 <strong>${myTeam.emoji} ${myTeam.metricLabel}</strong> 점수를 1등으로 만들기!</div>
+        <div style="font-size:0.9rem; color:#fde68a; margin-top:4px;">2️⃣ 단, 4개 지표 중 <strong>하나라도 0점</strong>이 되면 도시 붕괴 = <strong>전원 탈락!</strong></div>
+      </div>
+      <div class="example-box" style="margin-bottom:14px;">
+        💬 지금 오른쪽 <strong>[🔒 우리 팀 작전실]</strong>에서 팀원(${myMembers.map((m) => escapeHtml(m.nickname)).join(', ')})과 인사하고, <strong>입찰 버튼 누를 대표 1명</strong>을 미리 정해두세요!
       </div>
       <div class="teams-status-grid" style="grid-template-columns: repeat(2, 1fr);">${countsHtml}</div>
     `;
@@ -238,14 +238,14 @@ function renderStage(room, players, bids, quizAnswers, reflections) {
     const rd = getRoundData(room.round);
     const incoming = getIncomingButterflyForRound(room.round, room.active_effects || {});
     const existingBid = bids.find((b) => b.round === room.round && b.team_id === state.teamId);
+    const itemUnlocked = room.round >= 3;
 
-    // Sync local draft once per round if team hasn't bid yet or round changed
     if (state.draftRoundSynced !== room.round) {
       state.draftRoundSynced = room.round;
       if (existingBid) {
         state.draftChoice = existingBid.choice;
         state.draftAmount = Math.min(existingBid.amount, teamState.budget);
-        state.draftUseItem = existingBid.use_item && !teamState.itemUsed;
+        state.draftUseItem = itemUnlocked && existingBid.use_item && !teamState.itemUsed;
       } else {
         state.draftChoice = 'A';
         state.draftAmount = Math.min(20, teamState.budget);
@@ -260,7 +260,7 @@ function renderStage(room, players, bids, quizAnswers, reflections) {
     stage.innerHTML = `
       <div class="round-meta">
         <span class="unit-tag">ROUND ${rd.round} / 5 · ${rd.unit}</span>
-        <span style="font-size:0.82rem; color:#94a3b8;">우리 팀 예산: <strong style="color:#fde68a;">${maxBudget}E</strong></span>
+        <span style="font-size:0.84rem; color:#94a3b8;">우리 팀 예산: <strong style="color:#fde68a;">${maxBudget}E</strong></span>
       </div>
       <h2 class="round-title">${rd.title}</h2>
       <p class="round-story">${rd.story}</p>
@@ -289,16 +289,21 @@ function renderStage(room, players, bids, quizAnswers, reflections) {
 
       ${isBidding ? `
         <div class="bid-panel">
+          <div class="example-box">
+            <strong>💡 1초 이해 예시:</strong> 모든 팀이 건 코인을 합쳐 <strong>더 큰 쪽이 통과!</strong><br/>
+            (예: A안 총 30E vs B안 총 15E → A안 통과! · 안 중요하면 <strong>0E 패스</strong>로 코인 아끼기)
+          </div>
+
           <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:6px;">
             <strong style="font-size:0.96rem;">🔒 우리 팀 비밀 입찰 (${state.draftChoice}안 선택 중)</strong>
-            <span style="font-size:0.8rem; color:#94a3b8;">팀 채팅으로 상의 후 누구든 제출/수정 가능!</span>
+            <span style="font-size:0.8rem; color:#94a3b8;">팀 작전실에서 상의 후 대표 1명이 제출!</span>
           </div>
 
           ${existingBid ? `
             <div class="bid-current-status">
-              ✅ 현재 제출된 우리 팀 입찰: <strong>${existingBid.choice}안에 ${existingBid.amount}E</strong>
-              ${existingBid.use_item ? ` + ${myTeam.item.emoji}${myTeam.item.name}` : ''}
-              (입력: ${escapeHtml(existingBid.submitted_by || '팀원')})
+              ✅ 현재 제출됨: <strong>${existingBid.choice}안에 ${existingBid.amount}E</strong>
+              ${itemUnlocked && existingBid.use_item ? ` + ${myTeam.item.emoji}${myTeam.item.name}` : ''}
+              (${escapeHtml(existingBid.submitted_by || '팀원')} 입력 · 마감 전 수정 가능)
             </div>
           ` : `
             <div style="font-size:0.84rem; color:#fde68a;">⏳ 아직 우리 팀 입찰이 제출되지 않았습니다!</div>
@@ -318,24 +323,28 @@ function renderStage(room, players, bids, quizAnswers, reflections) {
             <button type="button" class="btn btn-warning btn-sm" data-preset="${maxBudget}">🔥 올인 (${maxBudget}E)</button>
           </div>
 
-          <button type="button" id="btn-toggle-item" class="item-toggle ${state.draftUseItem ? 'active' : ''}" ${teamState.itemUsed ? 'disabled' : ''}>
-            <div>
-              <div style="font-weight:800; font-size:0.9rem;">
-                ${myTeam.item.emoji} 특수 카드: ${myTeam.item.name} (${myTeam.item.thinker})
-                ${teamState.itemUsed ? '<span style="color:#94a3b8;">[사용 완료]</span>' : ''}
+          ${itemUnlocked ? `
+            <button type="button" id="btn-toggle-item" class="item-toggle ${state.draftUseItem ? 'active' : ''}" ${teamState.itemUsed ? 'disabled' : ''}>
+              <div>
+                <div style="font-weight:800; font-size:0.9rem;">
+                  🎁 필살기: ${myTeam.item.emoji} ${myTeam.item.name} (${myTeam.item.thinker})
+                  ${teamState.itemUsed ? '<span style="color:#94a3b8;">[사용 완료]</span>' : ''}
+                </div>
+                <div style="font-size:0.8rem; color:#cbd5e1;">${myTeam.item.shortDesc}</div>
               </div>
-              <div style="font-size:0.8rem; color:#cbd5e1;">${myTeam.item.shortDesc}</div>
-            </div>
-            <span class="pill">${teamState.itemUsed ? '소진' : (state.draftUseItem ? '사용함 ✓' : '미사용')}</span>
-          </button>
+              <span class="pill">${teamState.itemUsed ? '소진' : (state.draftUseItem ? '사용함 ✓' : '미사용')}</span>
+            </button>
+          ` : ''}
 
           <button type="button" id="btn-submit-bid" class="btn btn-primary btn-lg" style="width:100%;">
             🔒 ${state.draftChoice}안에 ${currentAmount}E 비밀 제출하기
           </button>
         </div>
       ` : `
-        <div style="margin-top:14px; padding:12px 14px; border-radius:12px; background:rgba(99,102,241,0.14); border:1px solid rgba(129,140,248,0.35); font-size:0.9rem;">
-          💬 <strong>지금은 협상 &amp; 작전 타임!</strong> 오른쪽 채팅창에서 다른 팀을 설득하거나 속이고, 팀 작전실에서 입찰 금액을 상의하세요. 선생님이 곧 입찰 창을 열어줍니다!
+        <div class="example-box" style="margin-top:14px;">
+          💬 <strong>지금은 60초 작전 &amp; 협상 타임!</strong><br/>
+          1) <strong>[우리 팀 작전실]</strong>에서 A/B 중 뭘 밀고 얼마 걸지 정하세요.<br/>
+          2) <strong>[전체 광장]</strong>에서 다른 팀과 협상하거나 일부러 속여보세요!
         </div>
       `}
     `;
@@ -362,11 +371,13 @@ function renderStage(room, players, bids, quizAnswers, reflections) {
       stage.querySelectorAll('[data-preset]').forEach((b) => {
         b.onclick = () => syncAmt(b.dataset.preset);
       });
-      $('btn-toggle-item').onclick = () => {
-        if (teamState.itemUsed) return;
-        state.draftUseItem = !state.draftUseItem;
-        renderStage(room, players, bids, quizAnswers, reflections);
-      };
+      if (itemUnlocked && $('btn-toggle-item')) {
+        $('btn-toggle-item').onclick = () => {
+          if (teamState.itemUsed) return;
+          state.draftUseItem = !state.draftUseItem;
+          renderStage(room, players, bids, quizAnswers, reflections);
+        };
+      }
       submitBtn.onclick = async () => {
         submitBtn.disabled = true;
         try {
@@ -376,7 +387,7 @@ function renderStage(room, players, bids, quizAnswers, reflections) {
             team_id: state.teamId,
             choice: state.draftChoice,
             amount: state.draftAmount,
-            use_item: !teamState.itemUsed && state.draftUseItem,
+            use_item: itemUnlocked && !teamState.itemUsed && state.draftUseItem,
             submitted_by: state.nickname,
             updated_at: new Date().toISOString()
           }, { onConflict: 'room_code,round,team_id' });
@@ -433,7 +444,7 @@ function renderStage(room, players, bids, quizAnswers, reflections) {
                 <span class="pill" style="padding:2px 8px; font-size:0.78rem;">${b.choice}안 · ${b.rawAmount}E</span>
               </div>
               <div style="font-size:0.78rem; color:#94a3b8;">
-                유효 입찰력: ${b.effectiveAmount}E ${b.useItem ? `· ${t.item.emoji}카드 사용!` : ''}
+                유효 ${b.effectiveAmount}E ${b.useItem ? `· ${t.item.emoji}필살기!` : ''}
               </div>
             </div>
           `;
@@ -463,9 +474,9 @@ function renderStage(room, players, bids, quizAnswers, reflections) {
     const teamAns = quizAnswers.filter((a) => a.quiz_index === q.index && a.team_id === state.teamId);
 
     stage.innerHTML = `
-      <div class="unit-tag">⚡ 긴급 예산 지원 퀴즈 (${q.index + 1} / ${QUIZ_QUESTIONS.length}) · ${q.unit}</div>
+      <div class="unit-tag">⚡ 보너스 O/X 퀴즈 (${q.index + 1} / ${QUIZ_QUESTIONS.length}) · ${q.unit}</div>
       <h2 class="round-title" style="margin-top:10px; line-height:1.45;">Q${q.index + 1}. ${q.question}</h2>
-      <p style="font-size:0.88rem; color:#cbd5e1;">우리 팀 참여자 과반수가 정답을 맞히면 <strong>+10 코인</strong>이 즉시 지급됩니다! (현재 우리 팀 ${teamAns.length}명 응답)</p>
+      <p style="font-size:0.88rem; color:#cbd5e1;">우리 팀 과반수가 맞히면 <strong>+10 코인</strong> 즉시 지급! (현재 우리 팀 ${teamAns.length}명 응답)</p>
 
       <div class="ox-grid">
         <button type="button" class="ox-btn ox-o ${myAns?.answer === 'O' ? 'selected' : ''}" data-ox="O" ${room.quiz_revealed ? 'disabled' : ''}>
@@ -528,7 +539,7 @@ function renderStage(room, players, bids, quizAnswers, reflections) {
       <div class="review-box">
         <div style="font-weight:800; margin-bottom:6px;">✍️ 2학기 종강 한 줄 방명록</div>
         <div style="font-size:0.86rem; color:#cbd5e1; margin-bottom:10px;">
-          2학기 윤리 수업이나 오늘 게임에서 가장 기억에 남는 사상가·개념, 또는 한 학기 소감을 1줄로 남겨주세요! (선생님 화면에 바로 뜹니다)
+          2학기 윤리 수업이나 오늘 게임에서 가장 기억에 남는 사상가·개념, 또는 한 학기 소감을 1줄로 남겨주세요!
         </div>
         <form id="refl-form" style="display:flex; gap:8px;">
           <input id="refl-input" class="text-input" type="text" maxlength="160" placeholder="예: 요나스의 미래 세대 책임이 가장 인상 깊었어요!" value="${escapeHtml(state.draftReflection || myRefl?.content || '')}" />
@@ -620,13 +631,24 @@ async function refreshAll() {
     state.data = data;
 
     if (!state.joined) {
-      renderJoinTeams();
+      renderJoinCounts();
+      return;
+    }
+
+    // If teacher reset the room and cleared players, smoothly return student to join screen
+    const stillInRoom = data.players.some((p) => p.client_id === state.clientId);
+    if (!stillInRoom && data.room.phase === 'lobby') {
+      state.joined = false;
+      state.lastStageSignature = '';
+      $('game-view').classList.add('hidden');
+      $('join-view').classList.remove('hidden');
+      renderJoinCounts();
+      showToast('새 게임이 시작되어 다시 입장해 주세요!');
       return;
     }
 
     renderMetrics(data.room);
 
-    // Avoid re-rendering interactive stage on unrelated chat/poll updates
     const myBid = data.bids.find((b) => b.round === data.room.round && b.team_id === state.teamId);
     const myQuiz = data.quizAnswers.filter((a) => a.quiz_index === data.room.quiz_index && a.team_id === state.teamId);
     const myRefl = data.reflections.find((r) => r.client_id === state.clientId);
@@ -658,7 +680,6 @@ async function refreshAll() {
 }
 
 function bindEvents() {
-  $('input-room').value = state.roomCode;
   $('input-nickname').value = state.nickname;
 
   $('btn-join').onclick = joinGame;
@@ -670,18 +691,12 @@ function bindEvents() {
   $('btn-close-rules').onclick = () => $('rules-modal').classList.add('hidden');
   $('rules-modal').onclick = (e) => { if (e.target === $('rules-modal')) $('rules-modal').classList.add('hidden'); };
 
-  $('btn-change-team').onclick = () => {
-    state.joined = false;
-    $('game-view').classList.add('hidden');
-    $('join-view').classList.remove('hidden');
-    renderJoinTeams();
-  };
-
   $('tab-global').onclick = () => {
     state.chatTab = 'global';
     $('tab-global').className = 'chat-tab active';
     $('tab-team').className = 'chat-tab';
-    $('chat-hint').textContent = '전체 반 모두가 보는 광장입니다. 다른 팀과 협상하거나 블러핑해 보세요!';
+    $('chat-hint').textContent = '🌍 반 전체 모두가 보는 광장입니다. 다른 팀과 협상하거나 속여보세요!';
+    $('chat-input').placeholder = '전체 광장에 메시지 보내기...';
     renderChat(state.data?.messages || []);
   };
 
@@ -689,7 +704,8 @@ function bindEvents() {
     state.chatTab = 'team';
     $('tab-global').className = 'chat-tab';
     $('tab-team').className = 'chat-tab active-team';
-    $('chat-hint').textContent = `🔒 ${TEAMS[state.teamId]?.emoji || ''} ${TEAMS[state.teamId]?.name || ''} 팀원들만 볼 수 있는 비밀 작전실입니다!`;
+    $('chat-hint').textContent = `🔒 ${TEAMS[state.teamId]?.emoji || ''} ${TEAMS[state.teamId]?.name || ''} 팀원만 보는 비밀 채팅방입니다!`;
+    $('chat-input').placeholder = '우리 팀 작전실에 메시지 보내기...';
     renderChat(state.data?.messages || []);
   };
 
