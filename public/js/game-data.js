@@ -100,33 +100,33 @@ export const INITIAL_TEAMS_STATE = {
 export const PHASE_GUIDE = {
   lobby: {
     badge: '입장 대기 중',
-    studentTip: '팀을 고르고 대기하세요! 목표: 우리 팀 지표 1등 만들기 (단, 4개 지표 중 하나라도 0이 되면 다 같이 탈락!)',
-    teacherTip: '학생들이 4개 팀에 골고루 들어오면 [게임 시작 (R1)]을 눌러주세요. 규칙은 3줄만 가볍게 안내하세요!'
+    studentTip: '딱 2개만 기억하세요! ① 우리 팀 지표 1등 만들기 ② 4개 중 하나라도 0점 되면 다 같이 탈락!',
+    teacherTip: '🗣️ 20초 안내: "이름만 치고 들어오면 자동 팀 배정! 규칙 딱 2개: ① 내 팀 지표 1등 ② 하나라도 0점 되면 전원 탈락!"'
   },
   discuss: {
-    badge: '1단계 · 협상 & 작전 타임',
-    studentTip: '안건을 읽고 [전체 광장]에서 협상하거나 속이고, [우리 팀 작전실]에서 얼마를 걸지 상의하세요! (0원 패스도 가능!)',
-    teacherTip: '타이머(60초)를 켜고 학생들이 채팅으로 협상·블러핑하게 해주세요. 끝나면 [비밀 입찰 열기] 클릭!'
+    badge: '1단계 · 60초 작전 & 협상',
+    studentTip: '안건을 보고 [팀 작전실]에서 얼마 걸지 정하고, [전체 광장]에서 다른 팀과 협상하거나 속여보세요!',
+    teacherTip: '60초 동안 팀끼리 작전 짜고 광장에서 협상하게 한 뒤 [비밀 입찰 열기]를 누르세요!'
   },
   bidding: {
-    badge: '2단계 · 비밀 입찰 중!',
-    studentTip: '지금 A안/B안 중 하나를 골라 코인을 제출하세요! (건 코인은 이기든 지든 사용됩니다. 아끼려면 0원 입력!)',
-    teacherTip: '4개 팀 제출 현황(✅)을 보다가 완료되면 [결과 공개 & 판정]을 누르세요. (접속 못한 팀은 아래 수동 입력 가능)'
+    badge: '2단계 · 비밀 코인 입찰!',
+    studentTip: 'A안/B안 중 하나를 골라 코인을 내세요! 합계가 큰 쪽이 통과합니다. (아끼려면 0E 패스!)',
+    teacherTip: '4팀 제출 완료(✅)가 뜨면 [결과 공개 & 판정] 클릭! (1라운드는 연습처럼 가볍게 진행하세요)'
   },
   reveal: {
-    badge: '3단계 · 결과 & 사상가 정리',
-    studentTip: '어느 법안이 통과됐는지, 나비효과와 2학기 사상가 1줄 정리를 확인하세요!',
-    teacherTip: '통과 결과와 사상가 1줄 정리를 가볍게 짚어주고 다음 단계로 넘어가세요!'
+    badge: '3단계 · 결과 & 1줄 복습',
+    studentTip: '어떤 법안이 통과됐는지, 지표 변화와 나비효과를 확인하세요!',
+    teacherTip: '통과 결과와 맨 아래 [1줄 핵심 복습]을 짧게 읽어주고 다음 라운드로 넘어가세요!'
   },
   quiz: {
-    badge: '⚡ 중간 보너스 · 쉬운 O/X 퀴즈',
-    studentTip: '2학기 핵심 O/X 퀴즈! 팀원의 과반수가 맞히면 우리 팀에 즉시 +10 코인이 지급됩니다!',
-    teacherTip: '학생들이 O/X를 고르면 [정답 공개 & +10E 지급]을 눌러 역전 예산을 나눠주세요!'
+    badge: '⚡ 보너스 · 쉬운 O/X 퀴즈',
+    studentTip: '팀원 과반수가 맞히면 즉시 +10 코인! 가볍게 O 또는 X를 눌러주세요!',
+    teacherTip: '학생들이 O/X를 누르면 [정답 공개 & +10E 지급]을 눌러 역전 코인을 나눠주세요!'
   },
   finished: {
-    badge: '🏁 최종 결과 & 종강 마무리',
-    studentTip: '도시 생존 여부와 우승 팀을 확인하고, 마지막으로 2학기에서 가장 기억에 남은 사상가/개념 1줄을 남겨주세요!',
-    teacherTip: '우승 팀을 축하하고, 아래에 실시간으로 올라오는 학생들의 종강 한 줄 소감을 함께 읽으며 마무리하세요!'
+    badge: '🏁 최종 결과 & 종강 방명록',
+    studentTip: '우승 팀을 확인하고, 2학기 윤리에서 기억에 남은 사상가나 소감을 1줄 남겨주세요!',
+    teacherTip: '우승 팀을 축하하고 실시간으로 올라오는 종강 방명록을 함께 읽으며 마무리하세요!'
   }
 };
 
@@ -136,7 +136,7 @@ export const ROUNDS = [
     unit: '2-3 자연과 윤리',
     title: '희귀 동물 서식지에 친환경 발전소·도로 건설',
     story: '도시의 전기가 부족해지고 출퇴근길이 막히고 있습니다. 희귀 야생 동물이 사는 숲을 가로질러 발전소와 도로를 지을까요, 아니면 자연을 그대로 지킬까요?',
-    teacherReminder: '연습 라운드! 꼭 이기고 싶지 않으면 0원 내고 코인을 아껴도 됩니다.',
+    teacherReminder: '연습 라운드! 꼭 이기고 싶지 않으면 0원 내고 아껴도 됩니다. (예: A 총 30E vs B 총 15E → A안 통과!)',
     optionA: {
       label: 'A안 · 발전소·도로 건설',
       tagline: '인간의 편리함과 복지가 먼저!',
@@ -200,7 +200,7 @@ export const ROUNDS = [
     unit: '4-1 직업 · 4-3 분배 정의',
     title: 'AI 시대, 대기업·부자 세금 늘려 복지 확대',
     story: '경제 격차가 커지고 있습니다. 대기업과 초고소득층에게 세금을 더 걷어 어려운 시민의 기본 생계를 지원할까요, 아니면 개인 재산과 자유 시장을 지킬까요?',
-    teacherReminder: '지표가 20 이하로 떨어지면 위험! 하나라도 0이 되면 전원 탈락이니 채팅으로 협상해 보세요!',
+    teacherReminder: '🎁 3라운드부터 [팀 필살기 카드 1장] 오픈! 0점 붕괴를 막거나 역전을 노려보세요!',
     optionA: {
       label: 'A안 · 세금↑ 복지 확대',
       tagline: '가장 어려운 약자부터 챙기자!',
@@ -384,7 +384,7 @@ export function resolveRoundOutcome(room, bidsList) {
     const maxBudget = Math.max(0, currentTeams[tid]?.budget ?? 0);
     if (found) {
       const clampedAmount = Math.max(0, Math.min(Number(found.amount) || 0, maxBudget));
-      const canUseItem = Boolean(found.use_item) && !currentTeams[tid]?.itemUsed;
+      const canUseItem = roundNum >= 3 && Boolean(found.use_item) && !currentTeams[tid]?.itemUsed;
       bidMap[tid] = {
         team_id: tid,
         choice: found.choice === 'B' ? 'B' : 'A',
